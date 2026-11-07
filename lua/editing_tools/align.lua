@@ -391,6 +391,11 @@ function M.interactive(range, opts, callback)
       return
     end
     active = nil
+    if session.input_handle then
+      local handle = session.input_handle
+      session.input_handle = nil
+      handle.cancel()
+    end
     pcall(api.nvim_del_augroup_by_id, group)
     if api.nvim_buf_is_valid(buf) then
       api.nvim_buf_clear_namespace(buf, ns, 0, -1)
@@ -431,7 +436,13 @@ function M.interactive(range, opts, callback)
     end
   end
   binding("<CR>", function()
-    session.finish(true)
+    if session.prompting then
+      -- The input restores source focus before dispatching its callback.
+      -- Preserve an immediate second Enter until the new delimiter arrives.
+      session.confirm_after_prompt = true
+    else
+      session.finish(true)
+    end
   end)
   binding("<Esc>", function()
     session.finish(false)
@@ -448,13 +459,55 @@ function M.interactive(range, opts, callback)
     render()
   end)
   binding("d", function()
-    vim.ui.input({ prompt = "Align delimiter: ", default = options.delimiter }, function(value)
-      if active == session and value and value ~= "" and not value:find("\n", 1, true) then
+    if session.prompting then
+      return
+    end
+    local provider, prompt =
+      vim.ui.input, { prompt = "Align delimiter: ", default = options.delimiter }
+    local available, tools = pcall(require, "input-tools")
+    if available and type(tools) == "table" and type(tools.input) == "function" then
+      provider = tools.input
+      prompt.vim_mode, prompt.position = true, "cursor"
+      prompt.default = { { text = options.delimiter, selected = true } }
+    end
+    session.prompting = true
+    local answered = false
+    local ok, handle = pcall(provider, prompt, function(value)
+      answered = true
+      session.input_handle, session.prompting = nil, false
+      if active ~= session then
+        return
+      end
+      if
+        not api.nvim_buf_is_valid(buf)
+        or api.nvim_get_current_win() ~= win
+        or api.nvim_get_current_buf() ~= buf
+        or api.nvim_buf_get_changedtick(buf) ~= changedtick
+      then
+        session.finish(false)
+        return
+      end
+      if value and value ~= "" and not value:find("\n", 1, true) then
         options.delimiter = value
         options.preset = nil
         render()
       end
+      if session.confirm_after_prompt then
+        session.finish(true)
+      end
     end)
+    if not ok then
+      session.prompting = false
+      session.finish(false)
+      vim.notify("editing-tools: " .. tostring(handle), vim.log.levels.WARN)
+    elseif
+      not answered
+      and active == session
+      and type(handle) == "table"
+      and type(handle.cancel) == "function"
+    then
+      session.input_handle = handle
+    end
   end)
   binding("o", function()
     local next_value = { all = "first", first = "last", last = "all" }
@@ -487,6 +540,9 @@ function M.interactive(range, opts, callback)
       group = group,
       buffer = buf,
       callback = function(event)
+        if session.prompting and event.event == "BufLeave" then
+          return
+        end
         if
           (event.event == "TextChanged" or event.event == "TextChangedI")
           and api.nvim_buf_get_changedtick(buf) == changedtick
@@ -500,7 +556,7 @@ function M.interactive(range, opts, callback)
   api.nvim_create_autocmd("WinLeave", {
     group = group,
     callback = function()
-      if api.nvim_get_current_win() == win then
+      if api.nvim_get_current_win() == win and not session.prompting then
         session.finish(false)
       end
     end,

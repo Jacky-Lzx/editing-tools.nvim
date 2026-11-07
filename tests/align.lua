@@ -149,6 +149,48 @@ H.keys("Vjga=d<CR>")
 vim.ui.input = old_input
 H.eq(H.lines(), { "x    : 1", "long : 2" }, "Visual delimiter prompt")
 
+-- A pending modal prompt survives leaving the source; stale edits still cancel.
+H.buffer({ "x:1", "long:2" })
+local input_tools = package.loaded["input-tools"]
+local answer, prompt, cancelled
+package.loaded["input-tools"] = {
+  input = function(opts, callback)
+    prompt, answer = opts, callback
+    return {
+      cancel = function()
+        cancelled = (cancelled or 0) + 1
+      end,
+    }
+  end,
+}
+H.keys("Vjgad")
+H.eq(prompt.default, { { text = "=", selected = true } })
+H.eq(A.is_active(), true)
+local source_buf, source_win = vim.api.nvim_get_current_buf(), vim.api.nvim_get_current_win()
+local prompt_buf = vim.api.nvim_create_buf(false, true)
+local prompt_win = vim.api.nvim_open_win(
+  prompt_buf,
+  true,
+  { relative = "editor", row = 2, col = 2, width = 20, height = 1 }
+)
+H.eq(A.is_active(), true, "modal focus keeps the alignment preview")
+vim.api.nvim_win_close(prompt_win, true)
+vim.api.nvim_set_current_win(source_win)
+H.keys("<CR>")
+H.eq(A.is_active(), true, "immediate confirmation waits for the prompt callback")
+answer(":")
+H.eq(A.is_active(), false)
+H.eq(H.lines(), { "x    : 1", "long : 2" })
+H.eq(cancelled, nil, "an answered prompt is not cancelled")
+H.keys("Vjgad")
+vim.api.nvim_buf_set_lines(source_buf, 0, 1, false, { "changed:1" })
+vim.api.nvim_exec_autocmds("TextChanged", { buffer = source_buf })
+H.eq(A.is_active(), false, "source changes cancel even while prompting")
+H.eq(cancelled, 1, "cancelling alignment closes its input")
+answer("late")
+H.eq(A.is_active(), false)
+package.loaded["input-tools"] = input_tools
+
 H.buffer({ "a=1", "long=2" })
 local calls = 0
 vim.keymap.set("n", "j", function()
