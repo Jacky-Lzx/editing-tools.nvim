@@ -462,6 +462,10 @@ function M.interactive(range, opts, callback)
     if session.prompting then
       return
     end
+    local original_options = vim.deepcopy(options)
+    local function valid_delimiter(value)
+      return value ~= "" and not value:find("[%z\r\n]")
+    end
     local provider, prompt =
       vim.ui.input, { prompt = "Align delimiter: ", default = options.delimiter }
     local available, tools = pcall(require, "input-tools")
@@ -469,6 +473,23 @@ function M.interactive(range, opts, callback)
       provider = tools.input
       prompt.vim_mode, prompt.position = true, "cursor"
       prompt.default = { { text = options.delimiter, selected = true } }
+      prompt.hints, prompt.history = true, "editing.align.delimiter"
+      prompt.validate = function(value)
+        if
+          active ~= session
+          or not api.nvim_buf_is_valid(buf)
+          or api.nvim_buf_get_changedtick(buf) ~= changedtick
+        then
+          return "Source changed; cancel and align again"
+        end
+        return valid_delimiter(value) or "Use a nonempty single-line delimiter"
+      end
+      prompt.on_change = function(value, context)
+        if context.is_current() and active == session and valid_delimiter(value) then
+          options.delimiter, options.preset = value, nil
+          render()
+        end
+      end
     end
     session.prompting = true
     local answered = false
@@ -487,11 +508,12 @@ function M.interactive(range, opts, callback)
         session.finish(false)
         return
       end
-      if value and value ~= "" and not value:find("\n", 1, true) then
-        options.delimiter = value
-        options.preset = nil
-        render()
+      if value and valid_delimiter(value) then
+        options.delimiter, options.preset = value, nil
+      else
+        options = original_options
       end
+      render()
       if session.confirm_after_prompt then
         session.finish(true)
       end

@@ -49,9 +49,11 @@ word and repeat `gxiw` to exchange the two selections. Use the cancel command
 above to release a pending selection.
 
 With optional input-tools.nvim, the alignment preview's `d` prompt selects the
-current delimiter with its cursor at the front. Typing replaces it; confirming
-returns to the preview, and a second Enter applies the alignment. Cancelling the
-prompt preserves the preview. The preview stays active while editing the prompt;
+current delimiter with its cursor at the front. Typing updates the alignment
+preview while preserving the source; invalid delimiters stay open with an
+error. Delimiter history and mode hints are available. Confirming returns to
+the preview, and a second Enter applies the alignment. Cancelling the prompt
+restores the preceding preview options. The preview stays active while editing the prompt;
 source changes or cancelling the alignment still close it. Without input-tools,
 the existing `vim.ui.input` provider receives a string default.
 
