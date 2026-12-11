@@ -6,7 +6,8 @@
   ],
   "defaults": {
     "EDITING_TOOLS_MOTION_DIR": "{root}/../motion-tools.nvim",
-    "EDITING_TOOLS_PAIRS_DIR": "{root}/../pairs.nvim"
+    "EDITING_TOOLS_PAIRS_DIR": "{root}/../pairs.nvim",
+    "EDITING_TOOLS_BASE_DIR": "{root}/../base-tools.nvim"
   },
   "cases": [
     {
@@ -257,6 +258,11 @@
       "repository": "Jacky-Lzx/motion-tools.nvim",
       "revision": "732593efbc9cacc3c20eeed74cc2016452aa8e68",
       "path": "{root}/../motion-tools.nvim"
+    },
+    "base-tools.nvim": {
+      "repository": "Jacky-Lzx/base-tools.nvim",
+      "revision": "36f17db03ade3c52a8dd865a7dd87a3ff355929f",
+      "path": "{root}/../base-tools.nvim"
     },
     "pairs.nvim": {
       "repository": "Jacky-Lzx/pairs.nvim",

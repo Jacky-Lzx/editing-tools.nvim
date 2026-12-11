@@ -13,7 +13,7 @@ CONTENTS                                                       *editing-tools*
 ==============================================================================
 QUICK START                                         *editing-tools-quickstart*
 
-Requires Neovim 0.12+. motion-tools.nvim is required for ranges and lexical
+Requires Neovim 0.13.0+. motion-tools.nvim is required for ranges and lexical
 scanning. Syntax-aware objects need their parsers.
 
 >lua
@@ -39,7 +39,7 @@ Options are passed to require("editing_tools").setup(opts). The quick start is
 an example, not a dump of defaults. Detailed configuration and examples follow
 below.
 
-Author: Zexi Li License: MIT Requires: Neovim 0.12 or newer
+Author: Zexi Li License: MIT Requires: Neovim 0.13.0 or newer
 
 ==============================================================================
 ==============================================================================

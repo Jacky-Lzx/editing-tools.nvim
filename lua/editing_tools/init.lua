@@ -76,7 +76,6 @@ end
 
 function M.dispose()
   for name, method in pairs({
-    multiedit = "stop",
     align = "cancel",
     exchange = "cancel",
     operators = "abort",
@@ -92,9 +91,10 @@ function M.dispose()
 end
 
 function M.setup(opts)
+  assert(vim.fn.has("nvim-0.13.0") == 1, "editing-tools.nvim requires Neovim 0.13.0+")
   -- Validate before cancelling active edits or replacing mappings.
   local config = require("editing_tools.config").setup(opts)
-  for name, method in pairs({ multiedit = "stop", align = "cancel", exchange = "cancel" }) do
+  for name, method in pairs({ align = "cancel", exchange = "cancel" }) do
     local module = package.loaded["editing_tools." .. name]
     if module then
       module[method]()

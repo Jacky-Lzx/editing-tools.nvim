@@ -10,7 +10,7 @@ Editing operators, alignment and insertion across selected lines.
 
 ## Requirements
 
-Neovim **0.12+**. `motion-tools.nvim` is required for ranges and lexical scanning. Syntax-aware objects need their parsers.
+Neovim **0.13.0+**. `motion-tools.nvim` is required for ranges and lexical scanning. Syntax-aware objects need their parsers.
 
 ## Installation
 
