@@ -6,7 +6,9 @@ vim.o.autoindent, vim.o.smartindent = false, false
 local E = require("editing_tools")
 local H = require("tests.helpers")
 dofile("tests/helpers.lua").setup()
+vim.cmd.runtime("plugin/editing_tools.lua")
 local directory = assert(vim.env.EDITING_TOOLS_TEST_DIR)
+local native = vim.fn.has("nvim-0.13") == 1
 local cases, index = {}, 0
 local function case(name, input, setup, verify)
   cases[#cases + 1] = { name = name, input = input, setup = setup, verify = verify }
@@ -15,6 +17,9 @@ local function active()
   return require("editing_tools.multiedit").is_active()
 end
 local function clean()
+  if native then
+    E.stop_multicursor()
+  end
   H.eq(active(), false)
   for _, name in ipairs({ "editing_tools.multiedit.cursors", "editing_tools.multiedit.ranges" }) do
     H.eq(#vim.api.nvim_buf_get_extmarks(0, vim.api.nvim_get_namespaces()[name], 0, -1, {}), 0)
@@ -29,12 +34,12 @@ end, function()
   H.eq(
     #vim.api.nvim_buf_get_extmarks(
       0,
-      vim.api.nvim_get_namespaces()["editing_tools.multiedit.cursors"],
+      vim.api.nvim_get_namespaces()[native and "nvim.multicursor" or "editing_tools.multiedit.cursors"],
       0,
       -1,
       {}
     ),
-    3
+    native and 4 or 3
   )
 end)
 case("live-unicode", "你好", nil, function()
@@ -46,7 +51,7 @@ case("live-backspace", "\127", nil, function()
 end)
 case("finish", "\27", nil, function()
   H.eq(vim.fn.mode(), "n")
-  clean()
+  H.eq(active(), native)
 end)
 case("single-undo", "u", nil, function()
   H.eq(H.lines(), { "  one", "\ttwo", "", "three" })
@@ -54,6 +59,15 @@ end)
 case("redo", "\18", nil, function()
   H.eq(H.lines(), { "  你one", "\t你two", "你", "你three" })
 end)
+if native then
+  case("normal-edit-after-insert", "A!\27", nil, function()
+    H.eq(H.lines(), { "  你one!", "\t你two!", "你!", "你three!" })
+    H.eq(active(), true)
+  end)
+  case("cancel-native-cursors", ":EditingTools cancel\r", nil, function()
+    H.eq(active(), false)
+  end)
+end
 case("append-live", "V2jmA!", function()
   H.buffer({ "a", "long", "" })
 end, function()
@@ -76,8 +90,9 @@ end, function()
   H.eq(vim.fn.getreg("a"), "中$")
 end)
 case("control-c", "\3", nil, function()
-  clean()
   H.eq(vim.fn.mode(), "n")
+  H.eq(active(), native)
+  clean()
 end)
 case("block-live", "\22jlmI#", function()
   H.buffer({ "abcd", "xyzz" }, { 1, 1 })
@@ -119,6 +134,7 @@ case("reverse-selection", "VkmA中", function()
 end, function()
   H.eq(H.lines(), { "first中", "last中" })
   H.eq(vim.api.nvim_win_get_cursor(0), { 1, #"first中" })
+  H.eq(vim.wo.virtualedit, "")
 end)
 case("reverse-finish", "\27", nil, clean)
 case("pairs-live", "VjmI(", function()
@@ -195,16 +211,18 @@ case("exclusive-finish", "\27", nil, function()
   clean()
   vim.o.selection = "inclusive"
 end)
-case("external-edit-start", "VjmIabc", function()
-  H.buffer({ "left", "right" })
-end, function()
-  H.eq(H.lines(), { "abcleft", "abcright" })
-  vim.api.nvim_buf_set_text(0, 0, 0, 0, 3, { "external" })
-end)
-case("external-edit-stop", "\27", nil, function()
-  H.eq(H.lines(), { "externalleft", "abcright" })
-  clean()
-end)
+if not native then
+  case("external-edit-start", "VjmIabc", function()
+    H.buffer({ "left", "right" })
+  end, function()
+    H.eq(H.lines(), { "abcleft", "abcright" })
+    vim.api.nvim_buf_set_text(0, 0, 0, 0, 3, { "external" })
+  end)
+  case("external-edit-stop", "\27", nil, function()
+    H.eq(H.lines(), { "externalleft", "abcright" })
+    clean()
+  end)
+end
 
 local function finish(error)
   vim.fn.writefile({

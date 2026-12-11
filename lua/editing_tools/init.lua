@@ -182,7 +182,7 @@ end
 function M.stop_multicursor()
   local multi = package.loaded["editing_tools.multiedit"]
   if multi then
-    multi.stop()
+    multi.clear()
   end
 end
 
